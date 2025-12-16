@@ -268,7 +268,7 @@ class ServiceController extends Controller
             'reason' => $request->reason,
         ]);
 
-        // Update harga di service
+        // Update harga di service utama
         $service->update(['price' => $request->new_price]);
 
         return back()->with('success', 'Harga layanan berhasil diperbarui.');
