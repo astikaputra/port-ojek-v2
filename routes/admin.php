@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\DriverController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\CounterController;
 use App\Http\Controllers\Admin\TransactionController;
+use App\Http\Controllers\Admin\SettingsController;
 
 // Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
 //     // Dashboard

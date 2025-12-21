@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Carbon\Carbon;
 
 class Driver extends Model
 {
@@ -254,6 +255,53 @@ class Driver extends Model
     {
         return $this->hasMany(Queue::class, 'driver_id', 'user_id');
     }
+
+  
+    public function getTodayStats(): array
+    {
+        $today = Carbon::today();
+
+        // Completed hari ini
+        $completed = $this->queues()
+            ->where('status', Queue::STATUS_COMPLETED)
+            ->whereDate('completed_at', $today)
+            ->count();
+
+        // Cancelled hari ini
+        $cancelled = $this->queues()
+            ->where('status', Queue::STATUS_CANCELLED)
+            ->whereDate('cancelled_at', $today)
+            ->count();
+
+        // Riwayat terakhir hari ini (untuk dashboard)
+        $queues = $this->queues()
+            ->where('status', Queue::STATUS_COMPLETED)
+            ->whereDate('completed_at', $today)
+            ->orderByDesc('completed_at')
+            ->limit(5)
+            ->get()
+            ->map(function ($queue) {
+                $amount = $queue->actual_amount ?? $queue->amount ?? 0;
+
+                return [
+                    'queue_number' => $queue->queue_number,
+                    'customer_name' => $queue->customer_name,
+                    'amount' => $amount,
+                    'commission' => $amount * ($this->commission_rate / 100),
+                    //'completed_at' => optional($queue->completed_at)->format('H:i'),
+                    'completed_at' => $queue->completed_at ? $queue->completed_at->format('H:i') : '-',
+
+                    
+                ];
+            });
+
+        return [
+            'completed' => $completed,
+            'cancelled' => $cancelled,
+            'queues' => $queues,
+        ];
+    }
+
 
     /**
      * Relationship dengan transactions

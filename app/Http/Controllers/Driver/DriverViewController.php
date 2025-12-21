@@ -5,11 +5,43 @@ namespace App\Http\Controllers\Driver;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use App\Models\Queue;
 use App\Models\Service;
 
 class DriverViewController extends Controller
 {
+
+
+
+    public function login(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email',
+            'password' => 'required',
+        ]);
+
+        // Login user biasa
+        if (!Auth::attempt($request->only('email', 'password'))) {
+            return back()->withErrors([
+                'email' => 'Email atau password salah',
+            ]);
+        }
+
+        $request->session()->regenerate();
+
+        // Pastikan user adalah DRIVER
+        if (!Auth::user()->driver) {
+            Auth::logout();
+
+            return back()->withErrors([
+                'email' => 'Akun ini bukan akun driver',
+            ]);
+        }
+
+        return redirect()->route('driver.dashboard');
+    }
+
     public function showLoginForm()
     {
         return view('driver.auth.login');

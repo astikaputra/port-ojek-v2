@@ -33,7 +33,7 @@ require __DIR__.'/auth.php';
 require __DIR__.'/admin.php';
 
 // Driver routes
-//require __DIR__.'/driver.php';
+require __DIR__.'/driver.php';
 
 // Driver Web Routes
 
@@ -87,15 +87,15 @@ require __DIR__.'/admin.php';
 // });
 
 // Driver Routes Sederhana
-Route::prefix('driver')->name('driver.')->group(function () {
-    Route::view('login', 'driver.auth.login')->name('login');
-    Route::view('dashboard', 'driver.dashboard')->name('dashboard');
-    Route::view('profile', 'driver.profile')->name('profile');
-    Route::view('settings', 'driver.settings')->name('settings');
-    Route::view('queues/available', 'driver.queues.available')->name('queues.available');
-    Route::view('queues/active', 'driver.queues.active')->name('queues.active');
-    Route::view('queues/history', 'driver.queues.history')->name('queues.history');
-});
+// Route::prefix('driver')->name('driver.')->group(function () {
+//     Route::view('login', 'driver.auth.login')->name('login');
+//     Route::view('dashboard', 'driver.dashboard')->name('dashboard');
+//     Route::view('profile', 'driver.profile')->name('profile');
+//     Route::view('settings', 'driver.settings')->name('settings');
+//     Route::view('queues/available', 'driver.queues.available')->name('queues.available');
+//     Route::view('queues/active', 'driver.queues.active')->name('queues.active');
+//     Route::view('queues/history', 'driver.queues.history')->name('queues.history');
+// });
     
 // Atau route sederhana untuk testing
     Route::get('/test', function () {
