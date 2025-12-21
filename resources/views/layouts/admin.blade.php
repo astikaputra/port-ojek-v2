@@ -88,7 +88,7 @@
             </a>
             <div class="dropdown">
                 <button class="btn btn-outline-light dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                    <i class="fas fa-user-circle"></i> {{ Auth::user()->name }}
+                    <i class="fas fa-user-circle"></i> href="/admin/name"
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
                     <li><a class="dropdown-item" href="{{ route('admin.profile') }}"><i class="fas fa-user me-2"></i> Profil</a></li>
@@ -157,8 +157,8 @@
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link {{ request()->routeIs('admin.settings') ? 'active' : '' }}" 
-                               href="{{ route('admin.settings') }}">
+                            <a class="nav-link {{ request()->routeIs('admin.settings.*') ? 'active' : '' }}" 
+                               href="{{ route('admin.settings.index') }}">
                                 <i class="fas fa-cog me-2"></i> Pengaturan
                             </a>
                         </li>

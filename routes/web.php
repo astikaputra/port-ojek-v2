@@ -2,10 +2,15 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\WelcomeController;
-use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\QueueController;
-use App\Http\Controllers\Admin\DriverController;
-use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Kiosk\KioskController;
+use App\Http\Controllers\Display\DisplayController;
+use App\Http\Controllers\Driver\DriverViewController;
+use App\Http\Controllers\Driver\DriverQueueViewController;
+use App\Http\Controllers\Driver\DriverProfileController;
+
+
+
+
 
 
 /*
@@ -24,85 +29,82 @@ Route::get('/', [WelcomeController::class, 'index'])->name('welcome');
 // Auth routes
 require __DIR__.'/auth.php';
 
-// Admin routes (akan dibuat nanti)
-//require __DIR__.'/admin.php';
-// Route::prefix('admin')->group(function () {
-//     Route::get('/dashboard', function () {
-//         return view('admin.dashboard');
-//     })->name('admin.dashboard');
-// })->middleware(['auth']);
+// Admin routes
+require __DIR__.'/admin.php';
 
-// Admin routes - VERSION 1: Tanpa namespace group
-// Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
-    // Dashboard
-//     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-//     Route::get('/dashboard/data', [DashboardController::class, 'dashboardData'])->name('dashboard.data');
-//     Route::get('/settings', [DashboardController::class, 'settings'])->name('settings');
-//     Route::get('/reports', [DashboardController::class, 'reports'])->name('reports');
-// });
+// Driver routes
+//require __DIR__.'/driver.php';
 
-// Admin routes - VERSION 2: Testing tanpa middleware
-// Route::prefix('admin')->name('admin.')->group(function () {
-//     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+// Driver Web Routes
+
+// Route::prefix('driver')->name('driver.')->group(function () {
+//     // Authentication
+//     Route::get('login', [DriverViewController::class, 'showLoginForm'])->name('login');
+//     Route::post('login', [DriverAuthController::class, 'login'])->name('login.submit');
     
-    // Atau route sederhana untuk testing
-//     Route::get('/test', function () {
-//         return 'Admin Test Page';
-//     });
+    // Protected Routes
+   // Route::middleware(['auth:sanctum', 'driver'])->group(function () {
+   // Route::prefix('driver')->name('driver.')->group(function () {
+   // Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+   // Driver Web Routes
+// routes/web.php
+
+
+
+// Route::prefix('driver')->name('driver.')->middleware(['auth', 'driver'])->group(function () {
+//     // Dashboard
+//     Route::get('dashboard', [DriverViewController::class, 'dashboard'])->name('dashboard');
+
+//     // Queues
+//     Route::get('queues/available', [DriverQueueViewController::class, 'available'])->name('queues.available');
+//     Route::get('queues/active', [DriverQueueViewController::class, 'active'])->name('queues.active');
+//     Route::get('queues/history', [DriverQueueViewController::class, 'history'])->name('queues.history');
+
+//     // Queue Actions
+//     Route::post('queues/{queue}/take', [DriverQueueViewController::class, 'take'])->name('queues.take');
+//     Route::post('queues/{queue}/start', [DriverQueueViewController::class, 'start'])->name('queues.start');
+//     Route::post('queues/{queue}/complete', [DriverQueueViewController::class, 'complete'])->name('queues.complete');
+//     Route::post('queues/{queue}/cancel', [DriverQueueViewController::class, 'cancel'])->name('queues.cancel');
+
+//     // Profile
+//     Route::get('profile', [DriverProfileController::class, 'index'])->name('profile');
+//     Route::post('profile/update', [DriverProfileController::class, 'update'])->name('profile.update');
+//     Route::post('vehicle/update', [DriverProfileController::class, 'updateVehicle'])->name('vehicle.update');
+//     Route::post('license/update', [DriverProfileController::class, 'updateLicense'])->name('license.update');
+//     Route::post('insurance/update', [DriverProfileController::class, 'updateInsurance'])->name('insurance.update');
+
+//     // Settings - menggunakan DriverViewController
+//     Route::get('settings', [DriverViewController::class, 'settings'])->name('settings');
+//     Route::post('settings/update', [DriverViewController::class, 'updateSettings'])->name('settings.update');
+
+//     // Status & Location
+//     Route::post('status/update', [DriverViewController::class, 'updateStatus'])->name('update.status');
+//     Route::post('location/update', [DriverViewController::class, 'updateLocation'])->name('update.location');
+
+//     // Logout
+//     Route::post('logout', [DriverProfileController::class, 'logout'])->name('logout');
 // });
+
+// Driver Routes Sederhana
+Route::prefix('driver')->name('driver.')->group(function () {
+    Route::view('login', 'driver.auth.login')->name('login');
+    Route::view('dashboard', 'driver.dashboard')->name('dashboard');
+    Route::view('profile', 'driver.profile')->name('profile');
+    Route::view('settings', 'driver.settings')->name('settings');
+    Route::view('queues/available', 'driver.queues.available')->name('queues.available');
+    Route::view('queues/active', 'driver.queues.active')->name('queues.active');
+    Route::view('queues/history', 'driver.queues.history')->name('queues.history');
+});
+    
+// Atau route sederhana untuk testing
+    Route::get('/test', function () {
+        return 'Admin Test Page';
+    });
 
 // routes/web.php
 //Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
-Route::prefix('admin')->name('admin.')->group(function () {
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-    Route::get('/dashboard/data', [DashboardController::class, 'dashboardData'])->name('dashboard.data');
-    Route::get('/reports', [DashboardController::class, 'reports'])->name('reports');
-    Route::resource('queues', QueueController::class);
-    Route::resource('drivers', DriverController::class);
 
-        // Profile
-    Route::get('/profile', [DashboardController::class, 'profile'])->name('profile');
-    Route::put('/profile/update', [DashboardController::class, 'updateProfile'])->name('profile.update');
-    Route::put('/profile/password', [DashboardController::class, 'updatePassword'])->name('profile.password');
-    // Counters routes
-    Route::prefix('counters')->name('counters.')->group(function () {
-    Route::get('/', [CounterController::class, 'index'])->name('index');
-    Route::get('/create', [CounterController::class, 'create'])->name('create');
-    Route::post('/', [CounterController::class, 'store'])->name('store');
-    Route::get('/{counter}', [CounterController::class, 'show'])->name('show');
-    Route::get('/{counter}/edit', [CounterController::class, 'edit'])->name('edit');
-    Route::put('/{counter}', [CounterController::class, 'update'])->name('update');
-    Route::delete('/{counter}', [CounterController::class, 'destroy'])->name('destroy');
-    
-    // Custom routes
-    Route::post('/{counter}/toggle-online', [CounterController::class, 'toggleOnline'])->name('toggle-online');
-    Route::post('/{counter}/set-online', [CounterController::class, 'setOnline'])->name('set-online');
-    Route::post('/{counter}/set-offline', [CounterController::class, 'setOffline'])->name('set-offline');
-    Route::post('/{counter}/complete-queue', [CounterController::class, 'completeQueue'])->name('complete-queue');
-    Route::post('/{counter}/call-queue', [CounterController::class, 'callQueue'])->name('call-queue');
-    Route::get('/{counter}/next-queue', [CounterController::class, 'getNextQueue'])->name('next-queue');
-    Route::post('/{counter}/reset-today', [CounterController::class, 'resetTodayServed'])->name('reset-today');
-    
-    // Services routes
-Route::prefix('services')->name('services.')->group(function () {
-    Route::get('/', [ServiceController::class, 'index'])->name('index');
-    Route::get('/create', [ServiceController::class, 'create'])->name('create');
-    Route::post('/', [ServiceController::class, 'store'])->name('store');
-    Route::get('/{service}', [ServiceController::class, 'show'])->name('show');
-    Route::get('/{service}/edit', [ServiceController::class, 'edit'])->name('edit');
-    Route::put('/{service}', [ServiceController::class, 'update'])->name('update');
-    Route::delete('/{service}', [ServiceController::class, 'destroy'])->name('destroy');
-    
-    // Custom routes
-    Route::post('/{service}/toggle-active', [ServiceController::class, 'toggleActive'])->name('toggle-active');
-    Route::post('/{service}/update-price', [ServiceController::class, 'updatePrice'])->name('update-price');
-});
-
-    // API routes
-    Route::get('/waiting/count', [CounterController::class, 'waitingCount'])->name('waiting.count');
-});
-
-});
 
 Route::get('/admin/test1', function() {
     return 'Admin test route';
@@ -110,14 +112,14 @@ Route::get('/admin/test1', function() {
 
 
 // Kiosk routes
-Route::prefix('kiosk')->group(function () {
-    Route::get('/', [App\Http\Controllers\Kiosk\KioskController::class, 'index'])->name('kiosk.index');
-    Route::post('/take-number', [App\Http\Controllers\Kiosk\KioskController::class, 'takeNumber'])->name('kiosk.take-number');
-    Route::get('/print/{queue}', [App\Http\Controllers\Kiosk\KioskController::class, 'printTicket'])->name('kiosk.print');
-    Route::get('/check-status', [App\Http\Controllers\Kiosk\KioskController::class, 'checkStatus'])->name('kiosk.check-status');
-    Route::get('/dashboard-data', [App\Http\Controllers\Kiosk\KioskController::class, 'dashboardData'])->name('kiosk.dashboard-data');
-    Route::get('/services', [App\Http\Controllers\Kiosk\KioskController::class, 'getServices'])->name('kiosk.services');
-});
+// Route::prefix('kiosk')->group(function () {
+//     Route::get('/', [App\Http\Controllers\Kiosk\KioskController::class, 'index'])->name('kiosk.index');
+//     Route::post('/take-number', [App\Http\Controllers\Kiosk\KioskController::class, 'takeNumber'])->name('kiosk.take-number');
+//     Route::get('/print/{queue}', [App\Http\Controllers\Kiosk\KioskController::class, 'printTicket'])->name('kiosk.print');
+//     Route::get('/check-status', [App\Http\Controllers\Kiosk\KioskController::class, 'checkStatus'])->name('kiosk.check-status');
+//     Route::get('/dashboard-data', [App\Http\Controllers\Kiosk\KioskController::class, 'dashboardData'])->name('kiosk.dashboard-data');
+//     Route::get('/services', [App\Http\Controllers\Kiosk\KioskController::class, 'getServices'])->name('kiosk.services');
+// });
 
 // API Routes for Kiosk
 Route::prefix('api')->group(function () {
@@ -173,6 +175,16 @@ Route::get('/debug/form-test', function () {
 // Display routes
 Route::prefix('display')->group(function () {
     Route::get('/', [App\Http\Controllers\Display\DisplayController::class, 'index'])->name('display.index');
+});
+
+// Kiosk routes
+Route::prefix('kiosk')->group(function () {
+    Route::get('/', [App\Http\Controllers\Kiosk\KioskController::class, 'index'])->name('kiosk.index');
+    Route::post('/take-number', [App\Http\Controllers\Kiosk\KioskController::class, 'takeNumber'])->name('kiosk.take-number');
+    Route::get('/print/{queue}', [App\Http\Controllers\Kiosk\KioskController::class, 'printTicket'])->name('kiosk.print');
+    Route::get('/check-status', [App\Http\Controllers\Kiosk\KioskController::class, 'checkStatus'])->name('kiosk.check-status');
+    Route::get('/dashboard-data', [App\Http\Controllers\Kiosk\KioskController::class, 'dashboardData'])->name('kiosk.dashboard-data');
+    Route::get('/services', [App\Http\Controllers\Kiosk\KioskController::class, 'getServices'])->name('kiosk.services');
 });
 
 // Public API (akan dibuat nanti)

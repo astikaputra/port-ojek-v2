@@ -43,24 +43,24 @@ class Transaction extends Model
     ];
 
     /**
-     * Status constants
+     * Generate transaction code
      */
-    const STATUS_PENDING = 'pending';
-    const STATUS_WAITING_PAYMENT = 'waiting_payment';
-    const STATUS_PROCESSING = 'processing';
-    const STATUS_SUCCESS = 'success';
-    const STATUS_FAILED = 'failed';
-    const STATUS_EXPIRED = 'expired';
-    const STATUS_REFUNDED = 'refunded';
-
-    /**
-     * Payment method constants
-     */
-    const METHOD_CASH = 'cash';
-    const METHOD_QRIS = 'qris';
-    const METHOD_BANK_TRANSFER = 'bank_transfer';
-    const METHOD_E_WALLET = 'e_wallet';
-    const METHOD_CREDIT_CARD = 'credit_card';
+    public static function generateTransactionCode()
+    {
+        $prefix = 'TRX-' . date('Ymd') . '-';
+        $lastTransaction = self::where('transaction_code', 'like', $prefix . '%')
+            ->orderBy('transaction_code', 'desc')
+            ->first();
+        
+        if ($lastTransaction) {
+            $lastNumber = (int) str_replace($prefix, '', $lastTransaction->transaction_code);
+            $newNumber = $lastNumber + 1;
+        } else {
+            $newNumber = 1;
+        }
+        
+        return $prefix . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
+    }
 
     /**
      * Boot the model
@@ -70,27 +70,37 @@ class Transaction extends Model
         parent::boot();
 
         static::creating(function ($transaction) {
-            // Generate transaction code jika belum ada
             if (empty($transaction->transaction_code)) {
-                $transaction->transaction_code = $transaction->generateTransactionCode();
+                $transaction->transaction_code = self::generateTransactionCode();
+            }
+            if (empty($transaction->total_amount)) {
+                $transaction->total_amount = $transaction->amount + $transaction->admin_fee;
             }
         });
     }
 
     /**
-     * Generate transaction code
+     * Scope untuk transaksi sukses
      */
-    public function generateTransactionCode()
+    public function scopeSuccess($query)
     {
-        $date = now()->format('Ymd');
-        $lastTransaction = self::where('transaction_code', 'like', "TRX-$date-%")
-            ->orderBy('transaction_code', 'desc')
-            ->first();
+        return $query->where('status', 'success');
+    }
 
-        $sequence = $lastTransaction ? 
-            intval(substr($lastTransaction->transaction_code, -4)) + 1 : 1;
+    /**
+     * Scope untuk transaksi pending
+     */
+    public function scopePending($query)
+    {
+        return $query->where('status', 'pending');
+    }
 
-        return "TRX-$date-" . str_pad($sequence, 4, '0', STR_PAD_LEFT);
+    /**
+     * Scope untuk transaksi waiting payment
+     */
+    public function scopeWaitingPayment($query)
+    {
+        return $query->where('status', 'waiting_payment');
     }
 
     /**
@@ -102,95 +112,124 @@ class Transaction extends Model
     }
 
     /**
-     * Scope untuk transaksi sukses
+     * Cek jika transaksi sudah dibayar
      */
-    public function scopeSuccess($query)
+    public function isPaid()
     {
-        return $query->where('status', self::STATUS_SUCCESS);
+        return $this->status === 'success' && $this->paid_at !== null;
     }
 
     /**
-     * Mark as paid
+     * Cek jika menunggu pembayaran
      */
-    public function markAsPaid($paymentData = [])
+    public function isWaitingPayment()
+    {
+        return $this->status === 'waiting_payment';
+    }
+
+    /**
+     * Mark transaction as paid
+     */
+    public function markAsPaid($paymentMethod = 'cash', $receiptNumber = null, $proof = null)
     {
         $this->update([
-            'status' => self::STATUS_SUCCESS,
+            'status' => 'success',
+            'payment_method' => $paymentMethod,
+            'receipt_number' => $receiptNumber,
+            'proof_of_payment' => $proof,
             'paid_at' => now(),
-            'payment_data' => array_merge($this->payment_data ?? [], $paymentData),
-        ]);
-
-        // Update queue payment status
-        if ($this->queue) {
-            $this->queue->update([
-                'payment_status' => Queue::PAYMENT_PAID,
-                'payment_method' => $this->payment_method,
-            ]);
-        }
-
-        return $this;
-    }
-
-    /**
-     * Mark as failed
-     */
-    public function markAsFailed($reason = null)
-    {
-        $this->update([
-            'status' => self::STATUS_FAILED,
-            'notes' => $reason,
-        ]);
-
-        return $this;
-    }
-
-    /**
-     * Confirm payment manually
-     */
-    public function confirmPayment($confirmedBy)
-    {
-        $this->update([
-            'status' => self::STATUS_SUCCESS,
             'confirmed_at' => now(),
-            'confirmed_by' => $confirmedBy,
+            'confirmed_by' => auth()->id(),
         ]);
-
-        // Update queue payment status
-        if ($this->queue) {
-            $this->queue->update([
-                'payment_status' => Queue::PAYMENT_PAID,
-            ]);
-        }
 
         return $this;
     }
 
     /**
-     * Hitung total setelah komisi
+     * Mark transaction as waiting payment
      */
-    public function getDriverEarningsAttribute()
+    public function markAsWaitingPayment()
     {
-        return $this->driver_commission;
+        $this->update([
+            'status' => 'waiting_payment',
+            'paid_at' => null,
+        ]);
+
+        return $this;
     }
 
     /**
-     * Hitung pendapatan bersih perusahaan
+     * Format amount untuk display
      */
-    public function getCompanyEarningsAttribute()
+    public function getFormattedAmountAttribute()
     {
-        return $this->amount - $this->driver_commission;
+        return 'Rp ' . number_format($this->amount, 0, ',', '.');
+    }
+
+    public function getFormattedTotalAttribute()
+    {
+        return 'Rp ' . number_format($this->total_amount, 0, ',', '.');
+    }
+
+    public function getFormattedAdminFeeAttribute()
+    {
+        return 'Rp ' . number_format($this->admin_fee, 0, ',', '.');
+    }
+
+    public function getFormattedDriverCommissionAttribute()
+    {
+        return 'Rp ' . number_format($this->driver_commission, 0, ',', '.');
     }
 
     /**
-     * Relationship dengan queue
+     * Get status label and color
      */
-    public function queue()
+    public function getStatusInfoAttribute()
     {
-        return $this->belongsTo(Queue::class);
+        $statuses = [
+            'pending' => ['label' => 'Menunggu', 'color' => 'warning'],
+            'waiting_payment' => ['label' => 'Menunggu Pembayaran', 'color' => 'info'],
+            'processing' => ['label' => 'Diproses', 'color' => 'primary'],
+            'success' => ['label' => 'Sukses', 'color' => 'success'],
+            'failed' => ['label' => 'Gagal', 'color' => 'danger'],
+            'expired' => ['label' => 'Kadaluarsa', 'color' => 'secondary'],
+            'refunded' => ['label' => 'Dikembalikan', 'color' => 'info'],
+        ];
+
+        return $statuses[$this->status] ?? ['label' => $this->status, 'color' => 'secondary'];
     }
 
     /**
-     * Relationship dengan user (customer)
+     * Get payment method label
+     */
+    public function getPaymentMethodLabelAttribute()
+    {
+        $methods = [
+            'cash' => 'Tunai',
+            'qris' => 'QRIS',
+            'bank_transfer' => 'Transfer Bank',
+            'e_wallet' => 'E-Wallet',
+            'credit_card' => 'Kartu Kredit',
+        ];
+
+        return $methods[$this->payment_method] ?? $this->payment_method;
+    }
+
+    /**
+     * Get net amount for driver (amount - admin_fee - driver_commission)
+     */
+    public function getNetAmountAttribute()
+    {
+        return $this->amount - $this->admin_fee - $this->driver_commission;
+    }
+
+    public function getFormattedNetAmountAttribute()
+    {
+        return 'Rp ' . number_format($this->net_amount, 0, ',', '.');
+    }
+
+    /**
+     * Relationship dengan user (pelanggan)
      */
     public function user()
     {
@@ -206,73 +245,50 @@ class Transaction extends Model
     }
 
     /**
-     * Relationship dengan confirmator
+     * Relationship dengan queue
      */
-    public function confirmator()
+    public function queue()
+    {
+        return $this->belongsTo(Queue::class);
+    }
+
+    /**
+     * Relationship dengan admin yang mengkonfirmasi
+     */
+    public function confirmedBy()
     {
         return $this->belongsTo(User::class, 'confirmed_by');
     }
 
     /**
-     * Attribute untuk status color
+     * Hitung komisi driver (jika ada)
      */
-    protected function statusColor(): Attribute
+    public function calculateDriverCommission($percentage = 10)
     {
-        return Attribute::make(
-            get: function () {
-                $colors = [
-                    'pending' => 'gray',
-                    'waiting_payment' => 'yellow',
-                    'processing' => 'blue',
-                    'success' => 'green',
-                    'failed' => 'red',
-                    'expired' => 'orange',
-                    'refunded' => 'purple',
-                ];
+        if ($percentage > 0) {
+            $this->driver_commission = ($this->amount * $percentage) / 100;
+            $this->save();
+        }
 
-                return $colors[$this->status] ?? 'gray';
-            }
-        );
+        return $this;
     }
 
     /**
-     * Attribute untuk status label
+     * Check if transaction has proof of payment
      */
-    protected function statusLabel(): Attribute
+    public function hasProofOfPayment()
     {
-        return Attribute::make(
-            get: function () {
-                $labels = [
-                    'pending' => 'Menunggu',
-                    'waiting_payment' => 'Menunggu Pembayaran',
-                    'processing' => 'Diproses',
-                    'success' => 'Sukses',
-                    'failed' => 'Gagal',
-                    'expired' => 'Kadaluarsa',
-                    'refunded' => 'Dikembalikan',
-                ];
-
-                return $labels[$this->status] ?? $this->status;
-        });
+        return !empty($this->proof_of_payment);
     }
 
     /**
-     * Attribute untuk payment method label
+     * Get proof of payment URL
      */
-    protected function paymentMethodLabel(): Attribute
+    public function getProofOfPaymentUrlAttribute()
     {
-        return Attribute::make(
-            get: function () {
-                $labels = [
-                    'cash' => 'Tunai',
-                    'qris' => 'QRIS',
-                    'bank_transfer' => 'Transfer Bank',
-                    'e_wallet' => 'E-Wallet',
-                    'credit_card' => 'Kartu Kredit',
-                ];
-
-                return $labels[$this->payment_method] ?? $this->payment_method;
-            }
-        );
+        if ($this->proof_of_payment) {
+            return asset('storage/' . $this->proof_of_payment);
+        }
+        return null;
     }
 }

@@ -11,8 +11,12 @@ class Service extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'category',
         'name',
+        'description',
+        'pickup_latitude',
+        'pickup_longitude',
+        'pickup_address',
+        'category',
         'code',
         'price',
         'unit',

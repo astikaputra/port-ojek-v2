@@ -19,6 +19,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        $this->loadRoutesFrom(base_path('routes/driver.php'));
+        // Load simple driver routes
+        $this->loadRoutesFrom(base_path('routes/simple_driver.php'));
     }
 }
