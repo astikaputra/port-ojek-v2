@@ -253,7 +253,7 @@ class Driver extends Model
      */
     public function queues()
     {
-        return $this->hasMany(Queue::class, 'driver_id', 'user_id');
+        return $this->hasMany(Queue::class, 'driver_id', 'id');
     }
 
   
@@ -314,10 +314,18 @@ class Driver extends Model
     /**
      * Dapatkan antrian aktif driver
      */
+    // public function getCurrentQueueAttribute()
+    // {
+    //     return $this->queues()
+    //         ->whereIn('status', [Queue::STATUS_PROCESSING, Queue::STATUS_CALLED])
+    //         ->first();
+    // }
+
     public function getCurrentQueueAttribute()
     {
         return $this->queues()
-            ->whereIn('status', [Queue::STATUS_PROCESSING, Queue::STATUS_CALLED])
+            ->whereIn('status', ['called', 'processing'])
+            ->orderBy('id', 'desc')
             ->first();
     }
 

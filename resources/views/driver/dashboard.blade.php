@@ -241,7 +241,7 @@
                         </a>
                     </div>
                     <div class="col-md-3">
-                        <a href="{{ route('driver.profile') }}" class="card text-center text-decoration-none">
+                        <a href="{{ route('driver.profile.index') }}" class="card text-center text-decoration-none">
                             <div class="card-body">
                                 <i class="bi bi-person-circle display-6 text-info mb-3"></i>
                                 <h6>Profil</h6>
@@ -250,7 +250,7 @@
                         </a>
                     </div>
                     <div class="col-md-3">
-                        <a href="{{ route('driver.settings') }}" class="card text-center text-decoration-none">
+                        <a href="{{ route('driver.settings.index') }}" class="card text-center text-decoration-none">
                             <div class="card-body">
                                 <i class="bi bi-gear display-6 text-secondary mb-3"></i>
                                 <h6>Pengaturan</h6>

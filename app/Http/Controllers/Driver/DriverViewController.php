@@ -152,4 +152,13 @@ class DriverViewController extends Controller
             'message' => 'Lokasi berhasil diperbarui'
         ]);
     }
+
+    public function active()
+    {
+        $driver = auth()->user()->driver;
+        $activeQueue = $driver?->current_queue;
+
+        return view('driver.queues.active', compact('activeQueue'));
+    }
+
 }

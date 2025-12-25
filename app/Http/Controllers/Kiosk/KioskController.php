@@ -9,6 +9,8 @@ use App\Models\Counter;
 use App\Services\Queue\QueueNumberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Http;
+
 
 class KioskController extends Controller
 {
@@ -137,6 +139,25 @@ class KioskController extends Controller
             ]);
             
             \Log::info('Queue created successfully', ['queue_id' => $queue->id]);
+
+            // === KIRIM KE PYTHON PRINT SERVICE ===
+            try {
+                Http::timeout(2)->post('http://127.0.0.1:9100/print', [
+                    'queue_number' => $queue->queue_number,
+                    'service_name' => $service->full_name,
+                    'customer_name' => $queue->customer_name,
+                    'customer_phone' => $queue->customer_phone,
+                    'date' => now()->format('d/m/Y'),
+                    'time' => now()->format('H:i:s'),
+                    'price_formatted' => $service->price
+                        ? 'Rp ' . number_format($service->price, 0, ',', '.')
+                        : 'GRATIS',
+                    'estimated_wait_time_formatted' => '15 menit',
+                ]);
+            } catch (\Exception $e) {
+                \Log::error('PRINT SERVICE ERROR: ' . $e->getMessage());
+            }
+
             
             return response()->json([
                 'success' => true,
@@ -167,34 +188,62 @@ class KioskController extends Controller
     /**
      * Cetak tiket antrian
      */
+    // public function printTicket($queueId)
+    // {
+    //     try {
+    //         $queue = Queue::findOrFail($queueId);
+            
+    //         // Generate receipt data
+    //         $receiptData = $this->generateReceiptData($queue, $queue->service);
+            
+    //         // Untuk thermal printer (ESC/POS)
+    //         $printerData = $this->formatForThermalPrinter($receiptData);
+            
+    //         // Simpan ke session untuk printer
+    //         session(['print_job' => $printerData]);
+            
+    //         return response()->json([
+    //             'success' => true,
+    //             'message' => 'Data untuk cetak siap',
+    //             'print_data' => $printerData,
+    //             'receipt_data' => $receiptData,
+    //         ]);
+            
+    //     } catch (\Exception $e) {
+    //         return response()->json([
+    //             'success' => false,
+    //             'message' => 'Gagal memproses cetak tiket',
+    //         ], 500);
+    //     }
+    // }
+
     public function printTicket($queueId)
     {
+        $queue = Queue::with('service')->findOrFail($queueId);
+
         try {
-            $queue = Queue::findOrFail($queueId);
-            
-            // Generate receipt data
-            $receiptData = $this->generateReceiptData($queue, $queue->service);
-            
-            // Untuk thermal printer (ESC/POS)
-            $printerData = $this->formatForThermalPrinter($receiptData);
-            
-            // Simpan ke session untuk printer
-            session(['print_job' => $printerData]);
-            
-            return response()->json([
-                'success' => true,
-                'message' => 'Data untuk cetak siap',
-                'print_data' => $printerData,
-                'receipt_data' => $receiptData,
+            Http::timeout(2)->post('http://127.0.0.1:9100/print', [
+                'queue_number' => $queue->queue_number,
+                'service_name' => $queue->service->full_name,
+                'customer_name' => $queue->customer_name,
+                'customer_phone' => $queue->customer_phone,
+                'date' => now()->format('d/m/Y'),
+                'time' => now()->format('H:i:s'),
+                'price_formatted' => $queue->amount
+                    ? 'Rp ' . number_format($queue->amount, 0, ',', '.')
+                    : 'GRATIS',
+                'estimated_wait_time_formatted' => '15 menit',
             ]);
-            
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal memproses cetak tiket',
+                'message' => 'Printer tidak tersedia'
             ], 500);
         }
+
+        return response()->json(['success' => true]);
     }
+
     
     /**
      * Cek status antrian

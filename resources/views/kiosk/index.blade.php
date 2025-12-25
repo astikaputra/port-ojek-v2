@@ -368,20 +368,41 @@ document.addEventListener('DOMContentLoaded', function() {
             const result = await response.json();
             console.log('Response:', result);
             
+            // if (result.success) {
+            //     // Show success modal
+            //     document.getElementById('result-queue-number').textContent = result.queue.queue_number;
+            //     document.getElementById('result-service-name').textContent = result.queue.service_name;
+            //     document.getElementById('result-queue-time').textContent = result.queue.created_at;
+            //     document.getElementById('result-estimated-wait').textContent = result.queue.estimated_wait_time_formatted;
+                
+            //     // Hide customer form, show result
+            //     customerFormModal.classList.add('hidden');
+            //     queueResultModal.classList.remove('hidden');
+                
+            //     // Reset form
+            //     customerForm.reset();
+            // } 
             if (result.success) {
-                // Show success modal
-                document.getElementById('result-queue-number').textContent = result.queue.queue_number;
-                document.getElementById('result-service-name').textContent = result.queue.service_name;
-                document.getElementById('result-queue-time').textContent = result.queue.created_at;
-                document.getElementById('result-estimated-wait').textContent = result.queue.estimated_wait_time_formatted;
-                
-                // Hide customer form, show result
-                customerFormModal.classList.add('hidden');
-                queueResultModal.classList.remove('hidden');
-                
-                // Reset form
-                customerForm.reset();
-            } else {
+            // Tampilkan data hasil
+            document.getElementById('result-queue-number').textContent = result.queue.queue_number;
+            document.getElementById('result-service-name').textContent = result.queue.service_name;
+            document.getElementById('result-queue-time').textContent = result.queue.created_at;
+            document.getElementById('result-estimated-wait').textContent = result.queue.estimated_wait_time_formatted;
+
+            // Tutup form, tampilkan modal hasil
+            customerFormModal.classList.add('hidden');
+            queueResultModal.classList.remove('hidden');
+
+            // 🔥 AUTO PRINT (opsional kalau sudah cetak via Python, ini bisa di-skip)
+            // window.print();
+
+            // 🔁 AUTO REDIRECT KE LAYAR KIOSK
+            setTimeout(() => {
+                window.location.href = '{{ route("kiosk.index") }}';
+            }, 3000); // 3 detik setelah cetak
+        }
+
+            else {
                 alert(result.message || 'Gagal mengambil antrian');
                 if (result.errors) {
                     console.error('Errors:', result.errors);

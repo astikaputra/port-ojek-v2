@@ -1,185 +1,92 @@
-import 'bootstrap';
+import * as bootstrap from 'bootstrap';
 import 'bootstrap-icons/font/bootstrap-icons.css';
-import $ from 'jquery';
-import DataTable from 'datatables.net-bs5';
 
-// Set jQuery globally
+import $ from 'jquery';
+
+// DataTables (JANGAN factory)
+import 'datatables.net-bs5';
+
+// ================================
+// GLOBAL
+// ================================
 window.$ = $;
 window.jQuery = $;
+window.bootstrap = bootstrap;
 
-// Initialize DataTables
-$(document).ready(function() {
-    if ($.fn.DataTable) {
+// ================================
+// CSRF
+// ================================
+$.ajaxSetup({
+    headers: {
+        'X-CSRF-TOKEN': document
+            .querySelector('meta[name="csrf-token"]')
+            ?.getAttribute('content')
+    }
+});
+
+// ================================
+// DATATABLE INIT (SAFE)
+// ================================
+function initDataTables() {
+    if ($.fn.dataTable && $('.data-table').length) {
         $('.data-table').DataTable({
             language: {
                 url: '//cdn.datatables.net/plug-ins/1.13.1/i18n/id.json'
             },
             pageLength: 10,
-            responsive: true
+            responsive: true,
+            destroy: true
         });
-    }
-});
-
-// CSRF Token Setup
-$.ajaxSetup({
-    headers: {
-        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-    }
-});
-
-// Status Change Handler
-$(document).on('click', '.status-change', function(e) {
-    e.preventDefault();
-    
-    const status = $(this).data('status');
-    const statusLabels = {
-        'available': 'Tersedia',
-        'busy': 'Sibuk',
-        'break': 'Istirahat',
-        'offline': 'Offline'
-    };
-    
-    $.ajax({
-        url: '/driver/status/update',
-        method: 'POST',
-        data: { status: status },
-        success: function(response) {
-            if(response.success) {
-                $('#current-status').text(statusLabels[status]);
-                
-                // Update badge in sidebar
-                const badge = $('.status-badge');
-                badge.removeClass('status-available status-busy status-break status-offline');
-                badge.addClass('status-' + status);
-                badge.text(statusLabels[status]);
-                
-                // Show success message
-                showToast('Status berhasil diubah', 'success');
-            }
-        },
-        error: function(xhr) {
-            showToast(xhr.responseJSON?.message || 'Terjadi kesalahan', 'error');
-        }
-    });
-});
-
-// Location Update
-function updateLocation() {
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-            function(position) {
-                $.ajax({
-                    url: '/driver/location/update',
-                    method: 'POST',
-                    data: {
-                        latitude: position.coords.latitude,
-                        longitude: position.coords.longitude
-                    },
-                    success: function(response) {
-                        console.log('Lokasi diperbarui');
-                    },
-                    error: function(xhr) {
-                        console.error('Gagal update lokasi:', xhr.responseJSON);
-                    }
-                });
-            },
-            function(error) {
-                console.error('Gagal mendapatkan lokasi:', error);
-            }
-        );
     }
 }
 
-// Update location every 30 seconds
-let locationInterval = setInterval(updateLocation, 30000);
+// ================================
+// LOCATION UPDATE (OPTIONAL)
+// ================================
+function updateLocation() {
+    if (!navigator.geolocation) return;
 
-// Stop location updates when page is hidden
-document.addEventListener('visibilitychange', function() {
-    if (document.hidden) {
-        clearInterval(locationInterval);
-    } else {
-        locationInterval = setInterval(updateLocation, 30000);
-    }
-});
+    navigator.geolocation.getCurrentPosition(
+        pos => {
+            $.post('/driver/location', {
+                latitude: pos.coords.latitude,
+                longitude: pos.coords.longitude
+            });
+        },
+        () => {},
+        { timeout: 5000 }
+    );
+}
 
-// Toast Notification
-function showToast(message, type = 'info') {
-    // Create toast container if not exists
-    if ($('.toast-container').length === 0) {
-        $('body').append('<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1055"></div>');
+// ================================
+// TOAST
+// ================================
+function showToast(message, type = 'success') {
+    if (!$('.toast-container').length) {
+        $('body').append(
+            `<div class="toast-container position-fixed top-0 end-0 p-3"></div>`
+        );
     }
-    
-    const toastId = 'toast-' + Date.now();
-    const toast = $(`
-        <div id="${toastId}" class="toast align-items-center text-white bg-${type === 'success' ? 'success' : 'danger'} border-0" 
-             role="alert" aria-live="assertive" aria-atomic="true">
+
+    const el = $(`
+        <div class="toast text-white bg-${type === 'success' ? 'success' : 'danger'}">
             <div class="d-flex">
-                <div class="toast-body">
-                    ${message}
-                </div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                <div class="toast-body">${message}</div>
+                <button class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
             </div>
         </div>
     `);
-    
-    $('.toast-container').append(toast);
-    const bsToast = new bootstrap.Toast(toast[0]);
-    bsToast.show();
-    
-    toast.on('hidden.bs.toast', function() {
-        $(this).remove();
-    });
+
+    $('.toast-container').append(el);
+    new bootstrap.Toast(el[0]).show();
 }
 
-// Auto Refresh for Available Queues
-let autoRefreshInterval;
+// ================================
+// READY
+// ================================
+$(function () {
+    console.log('✅ Driver JS OK');
 
-function startAutoRefresh() {
-    autoRefreshInterval = setInterval(function() {
-        if($('#autoRefreshToggle').is(':checked')) {
-            $('#filterForm').submit();
-        }
-    }, 30000);
-}
-
-function stopAutoRefresh() {
-    clearInterval(autoRefreshInterval);
-}
-
-$(document).on('change', '#autoRefreshToggle', function() {
-    if($(this).is(':checked')) {
-        startAutoRefresh();
-    } else {
-        stopAutoRefresh();
-    }
-});
-
-// Confirm Actions
-$(document).on('submit', 'form[data-confirm]', function(e) {
-    const message = $(this).data('confirm');
-    if (message && !confirm(message)) {
-        e.preventDefault();
-    }
-});
-
-// Initialize when page loads
-$(function() {
-    // Initialize DataTables
-    if ($.fn.DataTable) {
-        $('.data-table').DataTable({
-            language: {
-                url: '//cdn.datatables.net/plug-ins/1.13.1/i18n/id.json'
-            },
-            pageLength: 10,
-            responsive: true
-        });
-    }
-    
-    // Auto refresh for available queues page
-    if ($('#autoRefreshToggle').length > 0 && $('#autoRefreshToggle').is(':checked')) {
-        startAutoRefresh();
-    }
-    
-    // Get initial location
+    initDataTables();
     updateLocation();
 });

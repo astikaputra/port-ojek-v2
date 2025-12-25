@@ -54,8 +54,7 @@ use App\Http\Controllers\Driver\DriverProfileController;
 Route::prefix('driver')->name('driver.')->group(function () {
 
     // Login
-    Route::get('login', [DriverViewController::class, 'showLoginForm'])
-        ->name('login');
+    Route::get('login', [DriverViewController::class, 'showLoginForm'])->name('login');
 
     Route::post('login', [DriverViewController::class, 'login']);
 
