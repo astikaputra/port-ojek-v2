@@ -89,6 +89,32 @@
                         </td>
                     </tr>
                 </table>
+                <div class="mt-4 d-flex gap-2">
+
+                    {{-- STATUS: CALLED → TOMBOL MULAI --}}
+                    @if($activeQueue->status === 'called')
+                        <form action="{{ route('driver.queues.start', $activeQueue->id) }}" method="POST">
+                            @csrf
+                            <button type="submit" class="btn btn-success">
+                                ▶️ Mulai Proses
+                            </button>
+                        </form>
+                    @endif
+
+                    {{-- STATUS: PROCESSING → TOMBOL SELESAI --}}
+                    @if($activeQueue->status === 'processing')
+                        <form action="{{ route('driver.queues.complete', $activeQueue->id) }}" method="POST">
+                            @csrf
+
+                            <input type="hidden" name="actual_amount" value="{{ $activeQueue->amount }}">
+
+                            <button type="submit" class="btn btn-primary">
+                                ✅ Selesaikan
+                            </button>
+                        </form>
+                    @endif
+
+                </div>
 
             </div>
         </div>

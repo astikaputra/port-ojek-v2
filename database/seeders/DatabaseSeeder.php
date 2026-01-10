@@ -27,5 +27,7 @@ class DatabaseSeeder extends Seeder
         
         // Seed settings
         $this->call(SettingSeeder::class);
+
+   
     }
 }

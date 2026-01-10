@@ -149,9 +149,15 @@
                         <i class="bi bi-clock-history display-1 text-muted mb-3"></i>
                         <h5 class="text-muted mb-3">Tidak ada antrian aktif</h5>
                         <p class="text-muted mb-4">Ambil antrian untuk mulai bekerja</p>
-                        <a href="{{ route('driver.queues.available') }}" class="btn btn-portojek">
+                        <form action="{{ route('driver.queues.take') }}" method="POST">
+                            @csrf
+                            <button type="submit" class="btn btn-portojek">
+                                <i class="bi bi-plus-circle me-1"></i> Ambil Antrian
+                            </button>
+                        </form>                        
+                        <!-- <a href="{{ route('driver.queues.available') }}" class="btn btn-portojek">
                             <i class="bi bi-plus-circle me-1"></i> Ambil Antrian
-                        </a>
+                        </a> -->
                     </div>
                 @endif
             </div>

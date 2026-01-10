@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Driver\DriverViewController;
 use App\Http\Controllers\Driver\DriverQueueViewController;
 use App\Http\Controllers\Driver\DriverProfileController;
+use App\Http\Controllers\Driver\DriverQueueController;
 
 // Route::prefix('driver')->name('driver.')->group(function () {
 //     // Login
@@ -70,7 +71,8 @@ Route::prefix('driver')->name('driver.')->group(function () {
             Route::get('active', [DriverQueueViewController::class, 'active'])->name('active');
             Route::get('history', [DriverQueueViewController::class, 'history'])->name('history');
 
-            Route::post('{queue}/take', [DriverQueueViewController::class, 'take'])->name('take');
+            //Route::post('{queue}/take', [DriverQueueViewController::class, 'take'])->name('take');
+            Route::post('take', [DriverQueueController::class, 'take'])->name('take');
             Route::post('{queue}/start', [DriverQueueViewController::class, 'start'])->name('start');
             Route::post('{queue}/complete', [DriverQueueViewController::class, 'complete'])->name('complete');
             Route::post('{queue}/cancel', [DriverQueueViewController::class, 'cancel'])->name('cancel');

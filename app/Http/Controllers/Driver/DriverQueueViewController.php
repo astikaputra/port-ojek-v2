@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Queue;
 use App\Models\Service;
+use App\Events\QueueCalled;
 
 class DriverQueueViewController extends Controller
 {
@@ -112,11 +113,114 @@ class DriverQueueViewController extends Controller
         return view('driver.queues.history', compact('driver', 'queues', 'stats'));
     }
 
-    public function take(Request $request, $queue)
-    {
-        $driver = Auth::user()->driver;
+    // public function take(Request $request, $queue)
+    // {
+    //     $driver = Auth::user()->driver;
         
-        // Check if driver is available
+    //     // Check if driver is available
+    //     if ($driver->status !== 'available') {
+    //         return back()->with('error', 'Driver tidak dalam status tersedia');
+    //     }
+        
+    //     // Check if driver already has active queue
+    //     if ($driver->current_queue) {
+    //         return back()->with('error', 'Anda masih memiliki antrian aktif');
+    //     }
+        
+    //     $queue = Queue::findOrFail($queue);
+        
+    //     // Use driver's assignQueue method
+    //     if ($driver->assignQueue($queue->id)) {
+    //         return redirect()->route('driver.queues.active')->with('success', 'Antrian berhasil diambil');
+    //     }
+        
+    //     return back()->with('error', 'Gagal mengambil antrian');
+    // }
+    // public function take(Request $request, $queue)
+    // {
+    //     $driver = Auth::user()->driver;
+        
+    //     // Check if driver is available
+    //     if ($driver->status !== 'available') {
+    //         return back()->with('error', 'Driver tidak dalam status tersedia');
+    //     }
+        
+    //     // Check if driver already has active queue
+    //     if ($driver->current_queue) {
+    //         return back()->with('error', 'Anda masih memiliki antrian aktif');
+    //     }
+        
+    //     $queue = Queue::findOrFail($queue);
+        
+    //     // Start transaction
+    //     DB::beginTransaction();
+        
+    //     try {
+    //         // Pastikan antrian masih available
+    //         if ($queue->status !== 'waiting' || $queue->driver_id) {
+    //             DB::rollBack();
+    //             return back()->with('error', 'Antrian sudah tidak tersedia');
+    //         }
+            
+    //         // 🔥 UPDATE ANTRIAN DENGAN STATUS 'called' (BUKAN 'processing')
+    //         $queue->update([
+    //             'driver_id' => $driver->id,
+    //             'status' => 'called', // 🔥 GANTI KE 'called' untuk event
+    //             'called_at' => now(),
+    //             // 'processing_at' akan diisi saat driver start
+    //         ]);
+            
+    //         // Update driver status
+    //         $driver->update([
+    //             'status' => 'busy',
+    //             'current_queue_id' => $queue->id
+    //         ]);
+            
+    //         DB::commit();
+            
+    //         // 🔥 LOAD RELATIONS UNTUK EVENT
+    //         $queue->refresh();
+    //         $queue->load(['counter', 'driver.user']);
+            
+    //         // Log untuk debugging
+    //         Log::info('DRIVER AMBIL ANTRIAN', [
+    //             'driver_id' => $driver->id,
+    //             'driver_name' => $driver->user->name ?? 'Unknown',
+    //             'queue_id' => $queue->id,
+    //             'queue_number' => $queue->queue_number
+    //         ]);
+            
+    //         // 🔊 BROADCAST EVENT KE DISPLAY
+    //         try {
+    //             broadcast(new QueueCalled($queue))->toOthers();
+    //             Log::info('✅ EVENT QueueCalled DIKIRIM KE DISPLAY', [
+    //                 'queue_id' => $queue->id,
+    //                 'channel' => 'queue-display'
+    //             ]);
+    //         } catch (\Exception $e) {
+    //             Log::error('❌ GAGAL BROADCAST EVENT:', ['error' => $e->getMessage()]);
+    //         }
+            
+    //         return redirect()->route('driver.queues.active')->with('success', 'Antrian berhasil diambil');
+            
+    //     } catch (\Exception $e) {
+    //         DB::rollBack();
+    //         Log::error('ERROR mengambil antrian:', [
+    //             'driver_id' => $driver->id,
+    //             'queue_id' => $queue->id,
+    //             'error' => $e->getMessage()
+    //         ]);
+    //         return back()->with('error', 'Gagal mengambil antrian: ' . $e->getMessage());
+    //     }
+    // }
+    
+// Di method take() - Gunakan approach yang konsisten
+public function take(Request $request, $queue)
+{
+    $driver = Auth::user()->driver;
+    
+    // ... validasi ...
+            // Check if driver is available
         if ($driver->status !== 'available') {
             return back()->with('error', 'Driver tidak dalam status tersedia');
         }
@@ -127,83 +231,130 @@ class DriverQueueViewController extends Controller
         }
         
         $queue = Queue::findOrFail($queue);
+    
+    DB::beginTransaction();
+    
+    try {
+        $queue = Queue::findOrFail($queue);
         
-        // Use driver's assignQueue method
-        if ($driver->assignQueue($queue->id)) {
-            return redirect()->route('driver.queues.active')->with('success', 'Antrian berhasil diambil');
+        // 🔥 PERBAIKAN: Gunakan user_id driver
+        $queue->update([
+            'driver_id' => $driver->user_id, // Gunakan user_id, bukan id driver
+            'status' => 'called',
+            'called_at' => now(),
+        ]);
+        
+        // Update driver status
+        $driver->update([
+            'status' => 'busy',
+            'current_queue_id' => $queue->id
+        ]);
+        
+        DB::commit();
+        
+        // Load relations - HAPUS driver.user karena tidak ada
+        $queue->refresh();
+        $queue->load(['counter', 'driver']); // driver() merujuk ke User
+        
+        // Broadcast event
+        //broadcast(new QueueCalled($queue))->toOthers();
+                // 🔥 LOG UNTUK DEBUG
+        \Log::info('📡 ATTEMPTING TO BROADCAST EVENT', [
+            'queue_id' => $queue->id,
+            'queue_number' => $queue->queue_number,
+            'driver_id' => $queue->driver_id,
+            'driver_name' => $queue->driver->user->name ?? 'Unknown',
+            'counter_id' => $queue->counter_id,
+            'counter_name' => $queue->counter->name ?? 'Unknown',
+            'has_driver' => !is_null($queue->driver),
+            'has_counter' => !is_null($queue->counter)
+        ]);
+        
+        // Broadcast event
+        try {
+            broadcast(new QueueCalled($queue))->toOthers();
+            \Log::info('✅ EVENT BROADCAST SUCCESS', ['queue_id' => $queue->id]);
+        } catch (\Exception $e) {
+            \Log::error('❌ EVENT BROADCAST FAILED', [
+                'queue_id' => $queue->id,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
         }
         
+        return redirect()->route('driver.queues.active')->with('success', 'Antrian berhasil diambil');
+        
+    } catch (\Exception $e) {
+        DB::rollBack();
+        \Log::error('Error in take queue: ' . $e->getMessage());
         return back()->with('error', 'Gagal mengambil antrian');
     }
+}
 
-    public function start(Request $request, $queue)
-    {
-        $driver = Auth::user()->driver;
-        
-        $queue = Queue::where('id', $queue)
-            ->where('driver_id', Auth::id())
-            ->where('status', 'called')
-            ->firstOrFail();
-        
-        $queue->update([
-            'status' => 'processing',
-            'processing_at' => now(),
-            'notes' => $request->notes ? 
-                ($queue->notes . "\n[Driver start] " . $request->notes) : 
-                $queue->notes
-        ]);
-        
-        return redirect()->route('driver.queues.active')->with('success', 'Proses antrian dimulai');
+public function start(Request $request, $queue)
+{
+    $driver = Auth::user()->driver;
+
+    $queue = Queue::where('id', $queue)
+        ->where('driver_id', $driver->id)
+        ->where('status', 'called')
+        ->firstOrFail();
+
+    $queue->update([
+        'status' => 'processing',
+        'processing_at' => now(),
+        'notes' => $request->notes
+            ? trim($queue->notes . "\n[Driver start] " . $request->notes)
+            : $queue->notes
+    ]);
+
+    return redirect()
+        ->route('driver.queues.active')
+        ->with('success', 'Proses antrian dimulai');
+}
+
+
+public function complete(Request $request, $queue)
+{
+    $request->validate([
+        'actual_amount' => 'required|numeric|min:0',
+        'customer_rating' => 'nullable|integer|min:1|max:5',
+        'notes' => 'nullable|string'
+    ]);
+
+    $driver = Auth::user()->driver;
+
+    $queue = Queue::where('id', $queue)
+        ->where('driver_id', $driver->id) // ✅ FIX
+        ->where('status', 'processing')
+        ->firstOrFail();
+
+    $commission = ($request->actual_amount * $driver->commission_rate) / 100;
+
+    $queue->update([
+        'status' => 'completed',
+        'completed_at' => now(),
+        'actual_amount' => $request->actual_amount,
+        'notes' => $request->notes
+            ? trim($queue->notes . "\n[Driver complete] " . $request->notes)
+            : $queue->notes,
+        'customer_rating' => $request->customer_rating
+    ]);
+
+    $driver->increment('completed_rides');
+    $driver->increment('total_earnings', $commission);
+    $driver->increment('today_earnings', $commission);
+
+    if ($request->customer_rating) {
+        $driver->calculateNewRating($request->customer_rating);
     }
 
-    public function complete(Request $request, $queue)
-    {
-        $request->validate([
-            'actual_amount' => 'required|numeric|min:0',
-            'customer_rating' => 'nullable|integer|min:1|max:5',
-            'notes' => 'nullable|string'
-        ]);
-        
-        $driver = Auth::user()->driver;
-        
-        $queue = Queue::where('id', $queue)
-            ->where('driver_id', Auth::id())
-            ->where('status', 'processing')
-            ->firstOrFail();
-        
-        // Update amount if changed
-        if ($request->actual_amount != $queue->amount) {
-            $queue->update(['actual_amount' => $request->actual_amount]);
-        }
-        
-        // Calculate commission
-        $commission = ($request->actual_amount * $driver->commission_rate) / 100;
-        
-        // Update queue
-        $queue->update([
-            'status' => 'completed',
-            'completed_at' => now(),
-            'notes' => $request->notes ? 
-                ($queue->notes . "\n[Driver complete] " . $request->notes) : 
-                $queue->notes,
-            'customer_rating' => $request->customer_rating
-        ]);
-        
-        // Update driver stats
-        $driver->increment('completed_rides');
-        $driver->increment('total_earnings', $commission);
-        $driver->increment('today_earnings', $commission);
-        
-        // Update rating if provided
-        if ($request->customer_rating) {
-            $driver->calculateNewRating($request->customer_rating);
-        }
-        
-        // Set driver available again
-        $driver->setStatus('available');
-        
-        return redirect()->route('driver.dashboard')->with('success', 'Antrian berhasil diselesaikan');
-    }
+    $driver->setStatus('available');
+
+    return redirect()
+        ->route('driver.dashboard')
+        ->with('success', 'Antrian berhasil diselesaikan');
+}
 
     public function cancel(Request $request, $queue)
     {

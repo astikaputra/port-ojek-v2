@@ -261,8 +261,41 @@ class Queue extends Model
      */
     public function driver()
     {
-        return $this->belongsTo(User::class, 'driver_id');
+       // return $this->belongsTo(User::class, 'driver_id');
+        return $this->belongsTo(Driver::class, 'driver_id');
     }
+
+    /**
+ * Relationship dengan driver user (untuk akses data user)
+ */
+public function driverUser()
+{
+    return $this->hasOneThrough(
+        User::class, // Target model
+        Driver::class, // Intermediate model
+        'id', // Foreign key di intermediate model (drivers.id)
+        'id', // Foreign key di target model (users.id)
+        'driver_id', // Local key di model ini (queues.driver_id)
+        'user_id' // Foreign key di intermediate model (drivers.user_id)
+    );
+}
+
+/**
+ * Accessor untuk nama driver
+ */
+public function getDriverNameAttribute()
+{
+    if (!$this->driver_id) {
+        return 'Belum ada driver';
+    }
+    
+    // Akses melalui driver->user
+    if ($this->driver && $this->driver->user) {
+        return $this->driver->user->name;
+    }
+    
+    return 'Driver #' . $this->driver_id;
+}
 
     /**
      * Relationship dengan counter

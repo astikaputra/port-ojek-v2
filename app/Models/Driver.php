@@ -167,32 +167,63 @@ class Driver extends Model
     /**
      * Assign queue ke driver
      */
-    public function assignQueue($queueId)
-    {
-        $queue = Queue::find($queueId);
-        if (!$queue) {
-            return false;
-        }
+    // public function assignQueue($queueId)
+    // {
+    //     $queue = Queue::find($queueId);
+    //     if (!$queue) {
+    //         return false;
+    //     }
 
-        // Update queue
-        $queue->update([
-            'driver_id' => $this->user_id,
-            'status' => Queue::STATUS_PROCESSING,
-            'processing_at' => now(),
-        ]);
+    //     // Update queue
+    //     $queue->update([
+    //         'driver_id' => $this->user_id,
+    //         'status' => Queue::STATUS_PROCESSING,
+    //         'processing_at' => now(),
+    //     ]);
 
-        // Update driver status
-        $this->setStatus(self::STATUS_BUSY);
+    //     // Update driver status
+    //     $this->setStatus(self::STATUS_BUSY);
 
-        // Buat log
-        $queue->logs()->create([
-            'action' => 'assigned',
-            'description' => 'Driver ' . $this->driver_id . ' ditugaskan ke antrian ' . $queue->queue_number,
-        ]);
+    //     // Buat log
+    //     $queue->logs()->create([
+    //         'action' => 'assigned',
+    //         'description' => 'Driver ' . $this->driver_id . ' ditugaskan ke antrian ' . $queue->queue_number,
+    //     ]);
 
-        return true;
+    //     return true;
+    // }
+// app/Models/Driver.php
+
+public function assignQueue($queueId)
+{
+    $queue = Queue::find($queueId);
+    if (!$queue) {
+        return false;
     }
 
+    // Update queue dengan status 'called' (untuk display)
+    $queue->update([
+        'driver_id' => $this->id, // 🔥 Gunakan driver ID, bukan user_id
+        'status' => Queue::STATUS_CALLED, // 🔥 STATUS_CALLED, bukan PROCESSING
+        'called_at' => now(),
+    ]);
+
+    // Update driver status
+    $this->setStatus(self::STATUS_BUSY);
+    $this->update(['current_queue_id' => $queue->id]);
+
+    // 🔥 BROADCAST EVENT KE DISPLAY
+    $queue->load(['counter', 'driver.user']);
+    broadcast(new \App\Events\QueueCalled($queue))->toOthers();
+
+    // Buat log
+    $queue->logs()->create([
+        'action' => 'assigned',
+        'description' => 'Driver ' . $this->driver_id . ' ditugaskan ke antrian ' . $queue->queue_number,
+    ]);
+
+    return true;
+}
     /**
      * Complete current queue
      */
@@ -398,4 +429,10 @@ class Driver extends Model
             }
         );
     }
+
+    public function current_queue()
+{
+    return $this->hasOne(Queue::class)->whereIn('status', ['called', 'processing']);
+}
+
 }

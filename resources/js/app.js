@@ -1,10 +1,13 @@
 import './bootstrap';
 
 import Alpine from 'alpinejs';
+// resources/js/app.js
+import 'bootstrap/dist/css/bootstrap.min.css';
 //import 'bootstrap';
 import 'bootstrap-icons/font/bootstrap-icons.css';
+
 import $ from 'jquery';
-import DataTable from 'datatables.net-bs5'; 
+import DataTable from 'datatables.net-bs5';
 
 // Set jQuery globally
 window.$ = $;
@@ -90,8 +93,7 @@ function showToast(message, type = 'info') {
     });
 }
 
-// ... tambahkan fungsi JavaScript lainnya di sini ...
-
 window.Alpine = Alpine;
 
 Alpine.start();
+
