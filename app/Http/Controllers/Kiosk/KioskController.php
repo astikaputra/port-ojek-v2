@@ -10,6 +10,7 @@ use App\Services\Queue\QueueNumberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
 
 
 class KioskController extends Controller
@@ -88,77 +89,181 @@ class KioskController extends Controller
     /**
      * Proses pengambilan nomor antrian
      */
-    public function takeNumber(Request $request)
-    {
-        \Log::info('Kiosk takeNumber called', ['request' => $request->all()]);
+    // public function takeNumber(Request $request)
+    // {
+    //     \Log::info('Kiosk takeNumber called', ['request' => $request->all()]);
         
-        // Validasi input
-        $validator = Validator::make($request->all(), [
-            'service_id' => 'required|exists:services,id',
-            'customer_name' => 'nullable|string|max:100',
-            'customer_phone' => 'nullable|string|max:20',
-            'customer_email' => 'nullable|email|max:100',
-        ]);
+    //     // Validasi input
+    //     $validator = Validator::make($request->all(), [
+    //         'service_id' => 'required|exists:services,id',
+    //         'customer_name' => 'nullable|string|max:100',
+    //         'customer_phone' => 'nullable|string|max:20',
+    //         'customer_email' => 'nullable|email|max:100',
+    //     ]);
         
-        \Log::info('Validation result', [
-            'passed' => $validator->passes(),
-            'errors' => $validator->errors()->toArray()
-        ]);
+    //     \Log::info('Validation result', [
+    //         'passed' => $validator->passes(),
+    //         'errors' => $validator->errors()->toArray()
+    //     ]);
         
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal',
-                'errors' => $validator->errors(),
-            ], 422);
-        }
+    //     if ($validator->fails()) {
+    //         return response()->json([
+    //             'success' => false,
+    //             'message' => 'Validasi gagal',
+    //             'errors' => $validator->errors(),
+    //         ], 422);
+    //     }
         
-        try {
-            \Log::info('Processing queue creation for service: ' . $request->service_id);
+    //     try {
+    //         \Log::info('Processing queue creation for service: ' . $request->service_id);
             
-            // Dapatkan service
+    //         // Dapatkan service
+    //         $service = Service::findOrFail($request->service_id);
+            
+    //         // Generate queue number
+    //         $queueData = $this->queueNumberService->generateQueueNumber($service);
+            
+    //         \Log::info('Generated queue data', $queueData);
+            
+    //         // Create queue
+    //         $queue = Queue::create([
+    //             'queue_number' => $queueData['queue_number'],
+    //             'queue_prefix' => $queueData['queue_prefix'],
+    //             'queue_sequence' => $queueData['queue_sequence'],
+    //             'service_id' => $service->id,
+    //             'customer_name' => $request->customer_name,
+    //             'customer_phone' => $request->customer_phone,
+    //             'customer_email' => $request->customer_email,
+    //             'status' => Queue::STATUS_WAITING,
+    //             'payment_status' => $service->price ? Queue::PAYMENT_PENDING : Queue::PAYMENT_FREE,
+    //             'amount' => $service->price,
+    //         ]);
+            
+    //         \Log::info('Queue created successfully', ['queue_id' => $queue->id]);
+
+    //         // === KIRIM KE PYTHON PRINT SERVICE ===
+    //         try {
+    //             Http::timeout(2)->post('http://127.0.0.1:9100/print', [
+    //                 'queue_number' => $queue->queue_number,
+    //                 'service_name' => $service->full_name,
+    //                 'customer_name' => $queue->customer_name,
+    //                 'customer_phone' => $queue->customer_phone,
+    //                 'date' => now()->format('d/m/Y'),
+    //                 'time' => now()->format('H:i:s'),
+    //                 'price_formatted' => $service->price
+    //                     ? 'Rp ' . number_format($service->price, 0, ',', '.')
+    //                     : 'GRATIS',
+    //                 'estimated_wait_time_formatted' => '15 menit',
+    //             ]);
+    //         } catch (\Exception $e) {
+    //             \Log::error('PRINT SERVICE ERROR: ' . $e->getMessage());
+    //         }
+
+            
+    //         return response()->json([
+    //             'success' => true,
+    //             'message' => 'Nomor antrian berhasil diambil',
+    //             'queue' => [
+    //                 'id' => $queue->id,
+    //                 'queue_number' => $queue->queue_number,
+    //                 'service_name' => $service->full_name,
+    //                 'estimated_wait_time' => 15, // Default
+    //                 'estimated_wait_time_formatted' => '15 menit',
+    //                 'created_at' => $queue->created_at->format('H:i:s'),
+    //             ],
+    //         ]);
+            
+    //     } catch (\Exception $e) {
+    //         \Log::error('Error taking queue number: ' . $e->getMessage(), [
+    //             'trace' => $e->getTraceAsString()
+    //         ]);
+            
+    //         return response()->json([
+    //             'success' => false,
+    //             'message' => 'Terjadi kesalahan sistem. Silakan coba lagi.',
+    //             'error' => config('app.debug') ? $e->getMessage() : null,
+    //         ], 500);
+    //     }
+    // }
+    /**
+     * Proses pengambilan nomor antrian dengan transaksi dan lock untuk menghindari race condition
+     */
+public function takeNumber(Request $request)
+{
+    $validator = Validator::make($request->all(), [
+        'service_id' => 'required|exists:services,id',
+        'customer_name' => 'nullable|string|max:100',
+        'customer_phone' => 'nullable|string|max:20',
+        'customer_email' => 'nullable|email|max:100',
+        'priority' => 'nullable|integer|min:0|max:10',
+    ]);
+
+    if ($validator->fails()) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Validasi gagal',
+            'errors' => $validator->errors(),
+        ], 422);
+    }
+
+    try {
+        return DB::transaction(function () use ($request) {
+
             $service = Service::findOrFail($request->service_id);
-            
-            // Generate queue number
-            $queueData = $this->queueNumberService->generateQueueNumber($service);
-            
-            \Log::info('Generated queue data', $queueData);
-            
-            // Create queue
+
+            $prefix = $this->queueNumberService->getQueuePrefix($service->category);
+
+            // 🔒 LOCK untuk hindari nomor double
+            $lastSequence = Queue::where('queue_prefix', $prefix)
+                ->whereDate('created_at', now())
+                ->lockForUpdate()
+                ->max('queue_sequence');
+
+            $sequence = ($lastSequence ?? 0) + 1;
+
+            $queueNumber = $prefix . str_pad($sequence, 3, '0', STR_PAD_LEFT);
+
+            // 📊 Hitung estimasi
+            $waitingCount = Queue::where('service_id', $service->id)
+                ->where('status', 'waiting')
+                ->count();
+
+            $estimatedWait = $waitingCount * ($service->estimated_time ?? 10);
+
             $queue = Queue::create([
-                'queue_number' => $queueData['queue_number'],
-                'queue_prefix' => $queueData['queue_prefix'],
-                'queue_sequence' => $queueData['queue_sequence'],
+                'queue_number' => $queueNumber,
+                'queue_prefix' => $prefix,
+                'queue_sequence' => $sequence,
                 'service_id' => $service->id,
                 'customer_name' => $request->customer_name,
                 'customer_phone' => $request->customer_phone,
                 'customer_email' => $request->customer_email,
+                'priority' => $request->priority ?? 0,
+                'estimated_wait_time' => $estimatedWait,
                 'status' => Queue::STATUS_WAITING,
-                'payment_status' => $service->price ? Queue::PAYMENT_PENDING : Queue::PAYMENT_FREE,
+                'payment_status' => $service->price
+                    ? Queue::PAYMENT_PENDING
+                    : Queue::PAYMENT_FREE,
                 'amount' => $service->price,
             ]);
-            
-            \Log::info('Queue created successfully', ['queue_id' => $queue->id]);
 
-            // === KIRIM KE PYTHON PRINT SERVICE ===
+            // 🖨️ Print (optional)
             try {
                 Http::timeout(2)->post('http://127.0.0.1:9100/print', [
                     'queue_number' => $queue->queue_number,
                     'service_name' => $service->full_name,
                     'customer_name' => $queue->customer_name,
-                    'customer_phone' => $queue->customer_phone,
                     'date' => now()->format('d/m/Y'),
                     'time' => now()->format('H:i:s'),
                     'price_formatted' => $service->price
                         ? 'Rp ' . number_format($service->price, 0, ',', '.')
                         : 'GRATIS',
-                    'estimated_wait_time_formatted' => '15 menit',
+                    'estimated_wait_time_formatted' => $this->formatWaitTime($estimatedWait),
                 ]);
             } catch (\Exception $e) {
-                \Log::error('PRINT SERVICE ERROR: ' . $e->getMessage());
+                \Log::error('PRINT ERROR: ' . $e->getMessage());
             }
 
-            
             return response()->json([
                 'success' => true,
                 'message' => 'Nomor antrian berhasil diambil',
@@ -166,24 +271,22 @@ class KioskController extends Controller
                     'id' => $queue->id,
                     'queue_number' => $queue->queue_number,
                     'service_name' => $service->full_name,
-                    'estimated_wait_time' => 15, // Default
-                    'estimated_wait_time_formatted' => '15 menit',
+                    'estimated_wait_time' => $estimatedWait,
+                    'estimated_wait_time_formatted' => $this->formatWaitTime($estimatedWait),
                     'created_at' => $queue->created_at->format('H:i:s'),
                 ],
             ]);
-            
-        } catch (\Exception $e) {
-            \Log::error('Error taking queue number: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
-            ]);
-            
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan sistem. Silakan coba lagi.',
-                'error' => config('app.debug') ? $e->getMessage() : null,
-            ], 500);
-        }
+        });
+
+    } catch (\Exception $e) {
+        \Log::error('Queue Error: ' . $e->getMessage());
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Terjadi kesalahan sistem'
+        ], 500);
     }
+}
     
     /**
      * Cetak tiket antrian
