@@ -22,4 +22,14 @@ export default defineConfig({
             '~datatables': resolve(__dirname, 'node_modules/datatables.net'),
         }
     },
+    server: {
+    host: '0.0.0.0',
+    port: 5173,
+    strictPort: true,
+
+    hmr: {
+      host: '192.168.18.19', // <-- GANTI sesuai IP PC server kamu
+      port: 5173,
+    },
+  },
 });

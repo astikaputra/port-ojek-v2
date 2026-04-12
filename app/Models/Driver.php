@@ -352,13 +352,21 @@ public function assignQueue($queueId)
     //         ->first();
     // }
 
+    // public function getCurrentQueueAttribute()
+    // {
+    //     return $this->queues()
+    //         ->whereIn('status', ['called', 'processing'])
+    //         ->orderBy('id', 'desc')
+    //         ->first();
+    // }
+
     public function getCurrentQueueAttribute()
-    {
-        return $this->queues()
-            ->whereIn('status', ['called', 'processing'])
-            ->orderBy('id', 'desc')
-            ->first();
-    }
+{
+    return Queue::where('driver_id', $this->id)
+        ->whereIn('status', ['called', 'processing'])
+        ->latest()
+        ->first();
+}
 
     /**
      * Dapatkan total komisi hari ini
@@ -430,9 +438,16 @@ public function assignQueue($queueId)
         );
     }
 
-    public function current_queue()
+//     public function current_queue()
+// {
+//     return $this->hasOne(Queue::class)->whereIn('status', ['called', 'processing']);
+// }
+
+public function current_queue()
 {
-    return $this->hasOne(Queue::class)->whereIn('status', ['called', 'processing']);
+    return $this->hasOne(Queue::class)
+        ->whereIn('status', ['called', 'processing'])
+        ->latest();
 }
 
 }

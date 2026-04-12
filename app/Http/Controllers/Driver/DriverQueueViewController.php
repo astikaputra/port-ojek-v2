@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\Queue;
 use App\Models\Service;
 use App\Events\QueueCalled;
+//use App\Events\QueueProcessing;
 
 class DriverQueueViewController extends Controller
 {
@@ -291,22 +292,66 @@ public function take(Request $request, $queue)
     }
 }
 
-public function start(Request $request, $queue)
-{
-    $driver = Auth::user()->driver;
+// public function start(Request $request, $queue)
+// {
+//     $driver = Auth::user()->driver;
+//     //dd($queue->id, $queue->status, auth()->user()->id);
+//     $queue = Queue::where('id', $queue)
+//         ->where('driver_id', $driver->id)
+//         ->where('status', 'called')
+//         ->firstOrFail();
 
-    $queue = Queue::where('id', $queue)
-        ->where('driver_id', $driver->id)
-        ->where('status', 'called')
-        ->firstOrFail();
+//     $queue->update([
+//         'status' => 'processing',
+//         'processing_at' => now(),
+//         'notes' => $request->notes
+//             ? trim($queue->notes . "\n[Driver start] " . $request->notes)
+//             : $queue->notes
+//     ]);
+
+//     return redirect()
+//         ->route('driver.queues.active')
+//         ->with('success', 'Proses antrian dimulai');
+// }
+
+public function start(Request $request, $queueId)
+{
+    $driver = auth()->user()->driver;
+
+    $queue = Queue::findOrFail($queueId);
+
+    // 🔐 validasi kepemilikan
+    if ($queue->driver_id !== $driver->id) {
+        return back()->with('error', 'Antrian bukan milik Anda');
+    }
+
+    // 🔐 validasi status
+    if ($queue->status !== 'called') {
+        return back()->with('error', 'Status antrian tidak valid');
+    }
 
     $queue->update([
-        'status' => 'processing',
-        'processing_at' => now(),
+        'status'     => 'processing',
+        'started_at' => now(),
         'notes' => $request->notes
-            ? trim($queue->notes . "\n[Driver start] " . $request->notes)
+            ? trim(($queue->notes ?? '') . "\n[Driver start] " . $request->notes)
             : $queue->notes
     ]);
+
+    //broadcast(new QueueProcessing($queue))->toOthers();
+     //broadcast(new \App\Events\QueueCalled($queue));
+     broadcast(new QueueCalled([
+    'id'            => $queue->id,
+    'queue_number'  => $queue->queue_number,
+    'counter_name'  => $queue->counter->name ?? 'Tidak ada konter',
+    'counter_id'    => $queue->counter_id,
+    'driver_name'   => $queue->driver?->user?->name ?? 'Driver',
+    'driver_id'     => $queue->driver_id,
+    'called_at'     => now()->format('H:i:s'),
+    'timestamp'     => now()->timestamp,
+]));
+
+
 
     return redirect()
         ->route('driver.queues.active')

@@ -19,7 +19,14 @@ return Application::configure(basePath: dirname(__DIR__))
     $middleware->alias([
         'driver' => CheckDriver::class,
         'admin'  => \App\Http\Middleware\AdminMiddleware::class,
+        
+        ]);    
+
+         // ✅ CSRF EXCEPTION (INI KUNCI TELEGRAM)
+        $middleware->validateCsrfTokens(except: [
+            'telegram/webhook',
         ]);
+
     })
 
     ->withExceptions(function (Exceptions $exceptions): void {

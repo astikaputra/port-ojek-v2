@@ -58,7 +58,7 @@
 
 <div id="queueContainer">
     @foreach($queues as $queue)
-        <div class="queue-card show" id="queue-{{ $queue->queue_number }}">
+        <div class="queue-card show">
             <div>{{ $queue->queue_number }}</div>
             <div style="font-size:2rem">{{ $queue->counter->name ?? '-' }}</div>
             <div class="driver-name">{{ $queue->driver->name ?? '-' }}</div>
@@ -98,50 +98,41 @@ function playDing() {
 }
 
 /* =====================================================
-   ENABLE AUDIO (USER GESTURE)
+   ENABLE AUDIO
 ===================================================== */
 document.getElementById('enableAudio').addEventListener('click', async () => {
-
     audioContext = new (window.AudioContext || window.webkitAudioContext)();
     await audioContext.resume();
     await loadDing();
 
     audioEnabled = true;
-
-    // test ding
     playDing();
 
-    // test TTS
     const test = new SpeechSynthesisUtterance('Audio telah diaktifkan');
     test.lang = 'id-ID';
     speechSynthesis.speak(test);
 
     document.getElementById('enableAudio').remove();
-
     console.log('Audio enabled');
 });
 
 /* =====================================================
-   MAIN CALL FUNCTION
+   CALL AUDIO
 ===================================================== */
 async function playCall(queue, counter, driver) {
     if (!audioEnabled || !audioContext) return;
 
     if (audioContext.state !== 'running') {
         await audioContext.resume();
-        console.log('AudioContext resumed');
     }
 
-    // ding
     playDing();
 
-    // TTS
     setTimeout(() => {
         const text = `Nomor antrian ${queue}, silakan menuju ${counter}, bersama driver ${driver}`;
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = 'id-ID';
         utter.rate = 0.9;
-        utter.volume = 1;
 
         speechSynthesis.cancel();
         speechSynthesis.speak(utter);
@@ -150,17 +141,37 @@ async function playCall(queue, counter, driver) {
     }, 600);
 }
 
+/* =====================================================
+   DOM UPDATE (INI YANG FIX!)
+===================================================== */
+const container = document.getElementById('queueContainer');
+
+function renderQueue(data) {
+    const el = document.createElement('div');
+    el.className = 'queue-card';
+
+    el.innerHTML = `
+        <div>${data.queue_number}</div>
+        <div style="font-size:2rem">${data.counter_name}</div>
+        <div class="driver-name">${data.driver_name}</div>
+    `;
+
+    container.prepend(el);
+
+    requestAnimationFrame(() => el.classList.add('show'));
+
+    // maksimal 3 kartu
+    while (container.children.length > 3) {
+        container.lastElementChild.remove();
+    }
+}
 
 /* =====================================================
-   WAIT ECHO READY
+   WAIT ECHO
 ===================================================== */
-
-function waitForEcho(callback) {
-    if (window.Echo) {
-        callback();
-    } else {
-        setTimeout(() => waitForEcho(callback), 300);
-    }
+function waitForEcho(cb) {
+    if (window.Echo) cb();
+    else setTimeout(() => waitForEcho(cb), 300);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -172,6 +183,7 @@ document.addEventListener('DOMContentLoaded', () => {
             .listen('.QueueCalled', (data) => {
                 console.log('🔥 EVENT MASUK:', data);
 
+                renderQueue(data);   // 🔥 ANGKA BERUBAH DISINI
                 playCall(
                     data.queue_number,
                     data.counter_name,
@@ -180,7 +192,6 @@ document.addEventListener('DOMContentLoaded', () => {
             });
     });
 });
-
 </script>
 
 </body>

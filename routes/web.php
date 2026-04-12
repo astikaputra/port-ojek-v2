@@ -7,7 +7,8 @@ use App\Http\Controllers\Display\DisplayController;
 use App\Http\Controllers\Driver\DriverViewController;
 use App\Http\Controllers\Driver\DriverQueueViewController;
 use App\Http\Controllers\Driver\DriverProfileController;
- use App\Http\Controllers\Loket\LoketController;
+use App\Http\Controllers\Loket\LoketController;
+use App\Http\Controllers\Telegram\TelegramQueueController;
 
 
 
@@ -199,15 +200,19 @@ Route::prefix('api')->group(function () {
 });
 
 // Driver bot webhook (akan dibuat nanti)
-Route::prefix('webhook')->group(function () {
-    Route::post('/telegram', function () {
-        return response()->json(['status' => 'ok']);
-    });
-    Route::post('/whatsapp', function () {
-        return response()->json(['status' => 'ok']);
-    });
+// Route::prefix('webhook')->group(function () {
+//     Route::post('/telegram', function () {
+//         return response()->json(['status' => 'ok']);
+//     });
+//     Route::post('/whatsapp', function () {
+//         return response()->json(['status' => 'ok']);
+//     });
 
-});
+// });
+
+//Route::post('/telegram/webhook', [TelegramQueueController::class, 'handle']);
+Route::post('/telegram/webhook', TelegramQueueController::class)
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
 
 // Loket routes
 
